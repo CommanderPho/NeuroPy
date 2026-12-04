@@ -1415,4 +1415,88 @@ class UserAnnotationsManager(HDFMixin, AttrsBasedClassHelperMixin):
 
     #     return from_mat_lims_grid_bin_bounds
 
+    # @function_attributes(short_name=None, tags=['figure-5', 'track', 'track-bounds', 'grid-bin-bounds'], input_requires=[], output_provides=[], uses=[], used_by=['pyphoplacecellanalysis.SpecificResults.PhoDiba2023Paper.Figure5'], creation_date='2026-12-04 03:49', related_items=[])
+    @classmethod
+    def build_session_track_bounds_and_xbin_centers(cls, loaded_configs: Dict[Any, Dict], xbin_centers_by_session: Optional[Dict[str, np.ndarray]] = None, fig5_occupancy_df: Optional[pd.DataFrame] = None, platform_side_length: float = 22.0) -> pd.DataFrame: # Tuple[pd.DataFrame, Dict[str, np.ndarray]]:
+        """Build per-session endcap/platform bounds + decoder xbin_centers (cm) from position_info mat configs.
 
+        Used in: pyphoplacecellanalysis.SpecificResults.PhoDiba2023Paper.Figure5
+
+        Returns:
+            (session_track_bounds_df, session_xbin_centers)
+
+        Usage:
+
+            from neuropy.core.user_annotations import UserAnnotationsManager
+
+            ## Get track bounds
+            _out_user_annotations_add_code_lines, loaded_configs = UserAnnotationsManager.batch_build_user_annotation_grid_bin_bounds_from_exported_position_info_mat_files(search_parent_path=Path(r'W:\\Data\\Kdiba'), print_user_annotations_lines_to_add=False, debug_print=False)
+            # OUTPUTS: loaded_configs
+            ## INPUTS: loaded_configs; optional `_xbin_centers_by_session` / `_fig5_occ_df`
+            # session_track_bounds_df, session_xbin_centers = UserAnnotationsManager.build_session_track_bounds_and_xbin_centers(
+            session_track_bounds_df = UserAnnotationsManager.build_session_track_bounds_and_xbin_centers(
+                loaded_configs=loaded_configs,
+                # xbin_centers_by_session=globals().get('_xbin_centers_by_session'),
+                # fig5_occupancy_df=globals().get('_fig5_occ_df'),
+            )
+            ## OUTPUTS: session_track_bounds_df, session_xbin_centers
+            session_track_bounds_df
+
+        """
+        from pyphoplacecellanalysis.Pho2D.track_shape_drawing import NotableTrackPositions
+
+        ## 1) Build a tidy table of endcap / track bounds (cm = lin_pos space)
+        rows = []
+        for path, cfg in loaded_configs.items():
+            sess = cfg['session_context'].get_description(separator='_')
+            limits = cfg['loaded_track_limits']
+            long_xlim = np.asarray(limits['long_xlim'], dtype=float)
+            short_xlim = np.asarray(limits['short_xlim'], dtype=float)
+
+            (long_notable_x, short_notable_x), _ = NotableTrackPositions.init_x_and_y_notable_positions(
+                long_xlim=long_xlim, long_ylim=limits['long_ylim'],
+                short_xlim=short_xlim, short_ylim=limits['short_ylim'],
+                platform_side_length=platform_side_length,
+            )
+            # long_notable_x = (outer_L, inner_L, inner_R, outer_R)
+            rows.append({
+                'session': sess,
+                'path': str(path),
+                'long_outer_L': float(long_notable_x.left_platform_outer),
+                'long_inner_L': float(long_notable_x.left_platform_inner),   # == long_xlim[0]
+                'long_inner_R': float(long_notable_x.right_platform_inner),  # == long_xlim[1]
+                'long_outer_R': float(long_notable_x.right_platform_outer),
+                'short_outer_L': float(short_notable_x.left_platform_outer),
+                'short_inner_L': float(short_notable_x.left_platform_inner),
+                'short_inner_R': float(short_notable_x.right_platform_inner),
+                'short_outer_R': float(short_notable_x.right_platform_outer),
+                'loaded_track_limits': deepcopy(limits),
+                'long_notable_x': tuple(long_notable_x),
+                'short_notable_x': tuple(short_notable_x),
+                'new_cm_grid_bin_bounds': cfg.get('new_cm_grid_bin_bounds'),
+            })
+        ## END for path, cfg in loaded_configs.items()...
+
+        session_track_bounds_df = pd.DataFrame(rows).sort_values('session').reset_index(drop=True)
+
+        # ## 2) Per-session decoder xbin_centers (cm) — same keys as session_track_bounds_df['session']
+        # _src_xbin_centers_by_session = dict(xbin_centers_by_session or {})
+        # if len(_src_xbin_centers_by_session) == 0:
+        #     if (fig5_occupancy_df is not None) and (len(fig5_occupancy_df) > 0) and ('xbin_center' in fig5_occupancy_df.columns):
+        #         _src_xbin_centers_by_session = Figure5.xbin_centers_by_session_from_occupancy_df(fig5_occupancy_df)
+        # ## END if len(_src_xbin_centers_by_session) == 0...
+
+        # session_xbin_centers: Dict[str, np.ndarray] = {}
+        # for sess in session_track_bounds_df['session'].tolist():
+        #     centers = _src_xbin_centers_by_session.get(sess)
+        #     if centers is None:
+        #         print(f'WARN: no xbin_centers for session "{sess}"')
+        #         continue
+        #     session_xbin_centers[sess] = np.asarray(centers, dtype=float)
+        # ## END for sess in session_track_bounds_df['session'].tolist()...
+
+        # session_track_bounds_df['xbin_centers'] = session_track_bounds_df['session'].map(session_xbin_centers)
+        # print(f'session_xbin_centers: {len(session_xbin_centers)}/{len(session_track_bounds_df)} sessions')
+        # return session_track_bounds_df, session_xbin_centers
+
+        return session_track_bounds_df
