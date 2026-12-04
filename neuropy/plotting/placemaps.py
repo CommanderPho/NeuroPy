@@ -130,7 +130,9 @@ def perform_plot_occupancy(occupancy: NDArray, xbin_centers: Optional[NDArray]=N
         if drop_below_threshold is not None:
             only_visited_occupancy[np.where(only_visited_occupancy < drop_below_threshold)] = np.nan
         
-        if should_max_normalize:
+        are_all_none_visited: bool = np.all(np.isnan(only_visited_occupancy))
+
+        if should_max_normalize and (not are_all_none_visited):
             only_visited_occupancy = only_visited_occupancy / np.nanmax(only_visited_occupancy)
             
         # if not plot_pos_bin_axes:
@@ -151,7 +153,7 @@ def perform_plot_occupancy(occupancy: NDArray, xbin_centers: Optional[NDArray]=N
             occupancy_ax.scatter(xbin_centers, only_visited_occupancy, color='r', **occ_plot_kwargs)
         
         occupancy_ax.stairs(only_visited_occupancy, xbin_edges, fill=False, label='1D Placefield Occupancy', hatch='//', **occ_plot_kwargs) # can also use: , orientation='horizontal'
-        if should_max_normalize:
+        if should_max_normalize and (not are_all_none_visited):
             occupancy_ax.set_ylim([0, np.nanmax(only_visited_occupancy)])
         
         # specify bin_size, etc
