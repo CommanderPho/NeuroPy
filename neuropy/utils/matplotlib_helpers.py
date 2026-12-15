@@ -1935,10 +1935,21 @@ def perform_update_title_subtitle(fig=None, ax=None, title_string:Optional[str]=
     return footer_text_obj
 
 
+_ORIGINAL_PLT_SHOW: Optional[Callable] = None
+
+
+def _matplotlib_configuration_suppressed_show(*args, **kwargs):
+    """Stub installed by non-interactive `matplotlib_configuration_update` so plt.show() is a no-op with a warning."""
+    print(f'plt.show() was overriden by a call to `matplotlib_configuration_update(...)`')
+
+
 def matplotlib_configuration_update(is_interactive:bool, backend:Optional[str]=None):
     """Non-Context manager version for configuring Matplotlib interactivity, backend, and toolbar.
     
     The context-manager version notabily doesn't work for making the figures visible, I think because when it leaves the context handler the variables assigned within go away and thus the references to the Figures are lost.
+
+    `is_interactive=False` stubs `plt.show` (prints a warning). `is_interactive=True` restores the real `plt.show`
+    captured before any stub, so toggling back to interactive undoes a prior non-interactive update without needing the restore callback.
     
     # Example usage:
 
@@ -1965,6 +1976,7 @@ def matplotlib_configuration_update(is_interactive:bool, backend:Optional[str]=N
             plt.title('Interactive Mode with Qt5Agg Backend')
             plt.show()  # Display the plot interactively (interactive mode)
     """
+    global _ORIGINAL_PLT_SHOW
     if backend is None:
         if is_interactive:
             backend='Qt5Agg'
@@ -1976,8 +1988,12 @@ def matplotlib_configuration_update(is_interactive:bool, backend:Optional[str]=N
     prev_backend = matplotlib.get_backend()
     # Backup the current interactive mode
     prev_interactivity = plt.isinteractive()
-    # Backup the current plt.show command:
+    # Backup the current plt.show command; also remember the true original before any stub
     prev_plt_show_command = getattr(plt, "show")
+    _prev_show_module = getattr(prev_plt_show_command, '__module__', '') or ''
+    # Only capture a real matplotlib show — never our stub or a leftover legacy lambda override
+    if (_ORIGINAL_PLT_SHOW is None) and ('matplotlib' in _prev_show_module):
+        _ORIGINAL_PLT_SHOW = prev_plt_show_command
 
     def _restore_previous_settings_callback():
         """ restore previous settings when done.
@@ -2013,7 +2029,15 @@ def matplotlib_configuration_update(is_interactive:bool, backend:Optional[str]=N
         if not is_interactive:
             # Non-blocking
             # setattr(plt, "show", lambda: None)
-            setattr(plt, "show", lambda: print(f'plt.show() was overriden by a call to `matplotlib_configuration_update(...)`'))
+            setattr(plt, "show", _matplotlib_configuration_suppressed_show)
+        else:
+            # Undo any prior non-interactive show stub so plt.show() works again
+            if _ORIGINAL_PLT_SHOW is None:
+                # Kernel may already have a stub from before this fix; recover via active backend
+                def _recovered_plt_show(*args, **kwargs):
+                    return plt._get_backend_mod().show(*args, **kwargs)
+                _ORIGINAL_PLT_SHOW = _recovered_plt_show
+            setattr(plt, "show", _ORIGINAL_PLT_SHOW)
 
     except BaseException as e:
         # Exception occurred while switching the backend
