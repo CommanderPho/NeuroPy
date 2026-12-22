@@ -14,10 +14,8 @@ from neuropy.core.session.dataSession import DataSession
 from neuropy.core.session.Formats.SessionSpecifications import SessionFolderSpec, SessionFileSpec, SessionConfig, ParametersContainer
 
 # For specific load functions:
-from neuropy.core import Mua, Epoch
-from neuropy.core.epoch import NamedTimerange # required for DataSessionFormatBaseRegisteredClass.build_global_filter_config_function(.)
-from neuropy.io import NeuroscopeIO, BinarysignalIO 
-from neuropy.analyses.placefields import PlacefieldComputationParameters
+from neuropy.core.neurons import Mua
+from neuropy.core.epoch import Epoch, NamedTimerange # required for DataSessionFormatBaseRegisteredClass.build_global_filter_config_function(.)
 from neuropy.utils.dynamic_container import DynamicContainer
 from neuropy.utils.mixins.dict_representable import override_dict
 from neuropy.utils.mixins.print_helpers import ProgressMessagePrinter
@@ -371,6 +369,7 @@ class DataSessionFormatBaseRegisteredClass(metaclass=DataSessionFormatRegistryHo
         """ OPTIONALLY can be overriden by implementors to provide specific filter functions """
         override_parameters_flat_keypaths_dict = kwargs.pop('override_parameters_flat_keypaths_dict', {}) or {} # ` or {}` part handles None values
         override_parameters_nested_dicts = KeypathsAccessibleMixin.keypath_dict_to_nested_dict(override_parameters_flat_keypaths_dict)
+        from neuropy.analyses.placefields import PlacefieldComputationParameters
         
         #TODO 2024-10-30 10:20: - [ ] Should it be `.get('preprocessing', {})`? Or these more top-level?
         kwargs.setdefault('pf_params', PlacefieldComputationParameters(**override_dict({'speed_thresh': 10.0,
@@ -842,6 +841,7 @@ class DataSessionFormatBaseRegisteredClass(metaclass=DataSessionFormatRegistryHo
     @classmethod
     def _load_xml_file(cls, filepath, session):
         # .recinfo, .filePrefix:
+        from neuropy.io.neuroscopeio import NeuroscopeIO
         session.filePrefix = filepath.with_suffix("") # gets the session name (basically) without the .xml extension.
         session.recinfo = NeuroscopeIO(filepath)
         return session
@@ -849,6 +849,7 @@ class DataSessionFormatBaseRegisteredClass(metaclass=DataSessionFormatRegistryHo
     @classmethod
     def _load_eegfile(cls, filepath, session):
         # .eegfile
+        from neuropy.io.binarysignalio import BinarysignalIO
         try:
             session.eegfile = BinarysignalIO(filepath, n_channels=session.recinfo.n_channels, sampling_rate=session.recinfo.eeg_sampling_rate)
         except (ValueError, FileNotFoundError):
@@ -862,6 +863,7 @@ class DataSessionFormatBaseRegisteredClass(metaclass=DataSessionFormatRegistryHo
     @classmethod
     def _load_datfile(cls, filepath, session):
         # .datfile		
+        from neuropy.io.binarysignalio import BinarysignalIO
         try:
             if filepath.is_file():
                 session.datfile = BinarysignalIO(filepath, n_channels=session.recinfo.n_channels, sampling_rate=session.recinfo.dat_sampling_rate)

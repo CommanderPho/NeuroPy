@@ -153,3 +153,6 @@ neuropy/fastrlock-0.8.2-cp39-cp39-manylinux_2_5_x86_64.manylinux1_x86_64.manylin
 typings
 docs/api
 **/.venv*
+
+# uv-deps-switcher
+**/templating/uv_deps_switcher/backups
