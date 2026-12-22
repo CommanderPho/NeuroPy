@@ -25,17 +25,23 @@ _LAZY_ATTRS = {
 }
 
 __all__ = list(_LAZY_ATTRS.keys())
+_LAZY_SUBMODULES = frozenset(module_name.lstrip('.') for module_name, _attr_name in _LAZY_ATTRS.values())
 
 
 def __getattr__(name: str):
     target = _LAZY_ATTRS.get(name)
-    if target is None:
-        raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
-    module_name, attr_name = target
-    value = getattr(import_module(module_name, __name__), attr_name)
-    globals()[name] = value
-    return value
+    if target is not None:
+        module_name, attr_name = target
+        value = getattr(import_module(module_name, __name__), attr_name)
+        globals()[name] = value
+        return value
+    if name in _LAZY_SUBMODULES:
+        # Eager `from .epoch import Epoch` used to bind `neuropy.core.epoch`; keep that for `core.epoch.NamedTimerange`.
+        value = import_module(f'.{name}', __name__)
+        globals()[name] = value
+        return value
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
 def __dir__():
-    return sorted(set(globals()) | set(_LAZY_ATTRS))
+    return sorted(set(globals()) | set(_LAZY_ATTRS) | set(_LAZY_SUBMODULES))
