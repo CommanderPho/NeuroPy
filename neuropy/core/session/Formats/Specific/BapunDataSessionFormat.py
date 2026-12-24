@@ -531,8 +531,23 @@ class BapunDataSessionFormatRegisteredClass(DataSessionFormatBaseRegisteredClass
             ),									
         }
 
+        ## 'Day5Openfield' is the on-disk/batch name of the same RatU recording as 'Day5OpenfieldSD':
+        the_dict[IdentifyingContext(format_name='bapun', animal='RatU', session_name='Day5Openfield')] = the_dict[IdentifyingContext(format_name='bapun', animal='RatU', session_name='Day5OpenfieldSD')]
+
         best_match = IdentifyingContext.matching(the_dict, criteria=session_context.get_subset(subset_includelist=cls._session_basepath_to_context_parsing_keys).to_dict())
         return list(best_match.values())[0] ## return the first match
+
+
+    @classmethod
+    def skips_1d_placefields(cls, sess) -> bool:
+        """ True for the open-field sessions linearized by UMAP. That axis has arbitrary units (not cm), so 1D placefields and the cm/s speed threshold are meaningless on it; only 2D is computed.
+        Kept separate from `HardcodedProcessingParameters.skip_1d_placefields`, which means "3D placefields only".
+        """
+        try:
+            hardcoded_params = cls._get_session_specific_parameters(session_context=sess.get_context())
+        except IndexError:
+            return False # unknown session: no parameters entry
+        return (hardcoded_params.linearization_parameters or {}).get('method', None) == 'umap'
 
 
     @classmethod
