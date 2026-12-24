@@ -1230,8 +1230,9 @@ class PfND_TimeDependent(PfND):
         
 
 
-def perform_compute_time_dependent_placefields(active_session_spikes_df, active_pos, computation_config: PlacefieldComputationParameters, active_epoch_placefields1D=None, active_epoch_placefields2D=None, included_epochs=None, should_force_recompute_placefields=True):
+def perform_compute_time_dependent_placefields(active_session_spikes_df, active_pos, computation_config: PlacefieldComputationParameters, active_epoch_placefields1D=None, active_epoch_placefields2D=None, included_epochs=None, should_force_recompute_placefields=True, skip_1d: bool=False):
     """ Most general computation function. Computes both 1D and 2D time-dependent placefields.
+    skip_1d: if True, only the 2D placefields are computed and the returned 1D placefields are None.
     active_epoch_session_Neurons: 
     active_epoch_pos: a Position object
     included_epochs: a Epoch object to filter with, only included epochs are included in the PF calculations
@@ -1240,7 +1241,9 @@ def perform_compute_time_dependent_placefields(active_session_spikes_df, active_
         active_epoch_placefields1D, active_epoch_placefields2D = perform_compute_time_dependent_placefields(active_epoch_session_Neurons, active_epoch_pos, active_epoch_placefields1D, active_epoch_placefields2D, active_config.computation_config, should_force_recompute_placefields=True)
     """
     ## Linearized (1D) Position Placefields:
-    if ((active_epoch_placefields1D is None) or should_force_recompute_placefields):
+    if skip_1d:
+        active_epoch_placefields1D = None
+    elif ((active_epoch_placefields1D is None) or should_force_recompute_placefields):
         print('Recomputing active_epoch_time_dependent_placefields...', end=' ')
         spikes_df = deepcopy(active_session_spikes_df).spikes.sliced_by_neuron_type('PYRAMIDAL') # Only use PYRAMIDAL neurons
         active_epoch_placefields1D = PfND_TimeDependent.from_config_values(spikes_df, deepcopy(active_pos.linear_pos_obj), epochs=included_epochs,
