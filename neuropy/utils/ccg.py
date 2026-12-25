@@ -11,10 +11,10 @@ import numpy as np
 # Cross-correlograms
 # ------------------------------------------------------------------------------
 _ACCEPTED_ARRAY_DTYPES = (
-    np.float,
+    float,
     np.float32,
     np.float64,
-    np.int,
+    int,
     np.int8,
     np.int16,
     np.uint8,
@@ -23,7 +23,7 @@ _ACCEPTED_ARRAY_DTYPES = (
     np.int64,
     np.uint32,
     np.uint64,
-    np.bool,
+    bool,
 )
 
 
@@ -61,7 +61,7 @@ def _index_of(arr, lookup):
     # values
     lookup = np.asarray(lookup, dtype=np.int32)
     m = (lookup.max() if len(lookup) else 0) + 1
-    tmp = np.zeros(m + 1, dtype=np.int)
+    tmp = np.zeros(m + 1, dtype=int)
     # Ensure that -1 values are kept.
     tmp[-1] = -1
     if len(lookup):
@@ -214,7 +214,7 @@ def correlograms(
 
     # At a given shift, the mask precises which spikes have matching spikes
     # within the correlogram time window.
-    mask = np.ones_like(spike_samples, dtype=np.bool)
+    mask = np.ones_like(spike_samples, dtype=bool)
 
     correlograms = _create_correlograms_array(n_clusters, winsize_bins)
 

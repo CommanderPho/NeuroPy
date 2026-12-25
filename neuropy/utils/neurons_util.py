@@ -45,7 +45,7 @@ def estimate_neuron_type(neurons: Union[core.Neurons, List[core.Neurons]]):
         # )
 
         n_t = waveform.shape[1]  # waveform width
-        center = np.int(n_t / 2)
+        center = int(n_t / 2)
         wave_window = int(0.25 * (sampling_rate / 1000))
         from_peak = int(0.18 * (sampling_rate / 1000))
         left_peak = np.trapz(
